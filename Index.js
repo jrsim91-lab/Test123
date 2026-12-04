@@ -1,49 +1,149 @@
-// 여행 데이터 — 장소/일정을 추가할 때는 이 파일만 수정하면 됩니다.
-// approx: true  → 좌표가 대략적인 위치라는 뜻 (정확한 좌표로 바꾸면 approx 줄을 지워주세요)
-// 정확한 좌표: 구글지도에서 장소를 우클릭 → 맨 위 숫자(위도, 경도) 클릭하면 복사됩니다.
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리의 신혼여행 · 포르투갈 & 스페인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --cobalt:#1F3F8F; --navy:#0E2A5C; --wash:#F6F8FB; --ink:#17203A;
+  --rose:#E8739A; --red:#C8283C; --gold:#E3B55B; --line:#D5DDEC; --muted:#5B6785;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--wash);color:var(--ink);font:400 16px/1.7 "Noto Sans KR",system-ui,sans-serif}
+h1,h2,h3{font-family:"Gowun Batang",serif;font-weight:700;line-height:1.3;margin:0}
+a{color:var(--cobalt)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
-const TRIP_START = "2027-08-09T11:50:00+09:00";
+.hero{position:relative;color:#fff;text-align:center;padding:88px 20px 72px;background-color:var(--cobalt);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.16' stroke-width='1.5'%3E%3Cpath d='M40 6 L74 40 L40 74 L6 40Z'/%3E%3Ccircle cx='40' cy='40' r='13'/%3E%3Cpath d='M40 27v26M27 40h26'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='6' fill='%23fff' fill-opacity='.12'/%3E%3Ccircle cx='80' cy='0' r='6' fill='%23fff' fill-opacity='.12'/%3E%3Ccircle cx='0' cy='80' r='6' fill='%23fff' fill-opacity='.12'/%3E%3Ccircle cx='80' cy='80' r='6' fill='%23fff' fill-opacity='.12'/%3E%3C/svg%3E")}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:14px;background:repeating-linear-gradient(90deg,var(--gold) 0 24px,var(--rose) 24px 48px)}
+.hero h1{font-size:clamp(2rem,6vw,3.6rem);letter-spacing:.01em}
+.hero .route{margin:14px 0 0;font-family:"Gowun Batang",serif;font-size:clamp(1rem,2.6vw,1.35rem);opacity:.92}
+.dday{display:inline-block;margin-top:34px;padding:14px 30px;background:rgba(255,255,255,.96);color:var(--navy);border-radius:999px;box-shadow:0 8px 24px rgba(8,20,50,.3)}
+.dday b{font-family:"Gowun Batang",serif;font-size:1.9rem;color:var(--red);margin:0 6px}
 
-const FLIGHTS = [
-  { date: "2027.08.09", route: "ICN → BCN", time: "11:50 → 19:10", note: "KE915 · 인천 출발, 바르셀로나 도착" },
-  { date: "2027.08.19", route: "LIS → BCN", time: "16:30 → 19:20", note: "리스본 출발, 바르셀로나 환승" },
-  { date: "2027.08.19", route: "BCN → ICN", time: "20:50 → 16:20 (+1)", note: "바르셀로나 출발, 인천 도착" },
-];
+nav{position:sticky;top:0;z-index:1000;background:var(--navy);display:flex;justify-content:center;gap:4px;padding:6px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:8px 16px;border-radius:8px;white-space:nowrap}
+nav a:hover{background:rgba(255,255,255,.14)}
 
-const STAYS = [
-  { city: "바르셀로나", dates: "8/9 – 8/11", nights: "2박", note: "도착 후 시차 적응, 도시 산책" },
-  { city: "팔마 데 마요르카", dates: "8/11 – 8/12", nights: "1박", note: "대성당, 브런치, 타파스" },
-  { city: "소예르", dates: "8/12 – 8/13", nights: "1박", note: "소예르 항구, 베르무트" },
-  { city: "칼로 데 모로", dates: "8/13 – 8/14", nights: "1박", note: "숨은 해변, 해산물" },
-  { city: "포르투 · 리스본", dates: "8/14 이후 – 8/19", nights: "", note: "일정 작성 중", pending: true },
-];
+section{max-width:1080px;margin:0 auto;padding:56px 20px 8px}
+section h2{font-size:1.8rem;color:var(--navy);margin-bottom:6px}
+section>p.lead{margin:0 0 26px;color:var(--muted)}
 
-// type: "sight"(관광지, 분홍) | "food"(식당, 붉은색)
-// city: palma | soller | calo | (추후 porto, lisboa, barcelona 추가)
-const CITIES = {
-  palma:  { name: "팔마", center: [39.5696, 2.6502], zoom: 14 },
-  soller: { name: "소예르", center: [39.7800, 2.7000], zoom: 12 },
-  calo:   { name: "칼로 데 모로", center: [39.3400, 3.1400], zoom: 12 },
-};
+.flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:34px}
+.ticket{background:#fff;border:1px solid var(--line);border-left:6px solid var(--cobalt);border-radius:6px 16px 16px 6px;padding:16px 18px}
+.ticket .d{color:var(--muted);font-size:.9rem}
+.ticket .r{font-family:"Gowun Batang",serif;font-size:1.35rem;color:var(--navy)}
+.ticket .t{font-weight:500}
+.ticket .n{color:var(--muted);font-size:.9rem}
+.timeline{list-style:none;margin:0;padding:0 0 0 26px;border-left:3px dotted var(--cobalt)}
+.timeline li{position:relative;padding:0 0 22px 22px}
+.timeline li::before{content:"";position:absolute;left:-36px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--rose);border:3px solid var(--wash);box-shadow:0 0 0 2px var(--rose)}
+.timeline li.pending::before{background:var(--wash);box-shadow:0 0 0 2px var(--gold)}
+.timeline .c{font-family:"Gowun Batang",serif;font-size:1.2rem;color:var(--navy)}
+.timeline .m{color:var(--muted);font-size:.92rem}
+.timeline .pend{color:var(--muted);font-style:italic}
 
-const PLACES = [
-  // ── 팔마
-  { id: "p1", city: "palma", type: "sight", name: "Catedral-Basílica de Santa María de Mallorca", ko: "팔마 대성당", lat: 39.5675, lng: 2.6483 },
-  { id: "p2", city: "palma", type: "food", meal: "브런치", name: "Nala Brunch & Coffee", hours: "월–금 08:30–15:30 · 토–일 09:00–15:00", lat: 39.5700, lng: 2.6470, approx: true },
-  { id: "p3", city: "palma", type: "food", meal: "브런치", name: "Brunchit Palma de Mallorca", hours: "매일 09:00–16:00", lat: 39.5722, lng: 2.6505, approx: true },
-  { id: "p4", city: "palma", type: "food", meal: "간식", name: "Artello Gelato", hours: "월–목·토–일 11:30–22:00 · 금 11:30–20:10", menu: "피스타치오, 헤이즐넛·초콜릿 조합, 흑임자·바닐라 등 시즌 및 클래식 젤라토", lat: 39.5690, lng: 2.6512, approx: true },
-  { id: "p5", city: "palma", type: "food", meal: "저녁", name: "Bar Espanya", hours: "화–목 18:30–00:00 · 금–토 13:00–16:00 / 18:30–00:00 · 월·일 휴무", menu: "크로켓, 토르티야 데 파타타스(스페인 감자 오믈렛), 미니 버거 등 클래식 타파스와 로컬 맥주·와인", lat: 39.5712, lng: 2.6425, approx: true },
-  { id: "p6", city: "palma", type: "food", meal: "저녁", name: "La Malvasia", hours: "월–토 11:30–23:00 · 일 휴무", tip: "붐비는 편이라 점심·저녁 모두 사전 예약 권장", lat: 39.5742, lng: 2.6490, approx: true },
-  // ── 소예르
-  { id: "s1", city: "soller", type: "sight", name: "Port de Sóller", ko: "소예르 항구", lat: 39.7950, lng: 2.6925 },
-  { id: "s2", city: "soller", type: "food", meal: "브런치", name: "Tres Llunes", hours: "매일 09:00–15:30", lat: 39.7672, lng: 2.7150, approx: true },
-  { id: "s3", city: "soller", type: "food", meal: "간식", name: "Ca'n Pau Gelats Artesans", hours: "월·수–일 10:30–20:00 · 화 휴무", lat: 39.7665, lng: 2.7162, approx: true },
-  { id: "s4", city: "soller", type: "food", meal: "점심", name: "Do de Pit Sóller", hours: "화–목 13:00–15:30 / 19:00–21:30 · 금 13:00–15:30 / 19:00–22:00 · 토 13:30–15:30 / 19:00–22:00 · 월·일 휴무", lat: 39.7660, lng: 2.7148, approx: true },
-  { id: "s5", city: "soller", type: "food", meal: "저녁", name: "Boca Fina Restaurante Vermuteria Soller", hours: "수·금–일 12:00–22:30 · 목 12:00–03:00 · 월·화 휴무", menu: "참치 타르타르 브리오슈, 꼴뚜기 먹물 요리, 소꼬리 요리, 로컬 올리브·오렌지 스프리츠, 다양한 베르무트·마요르카 레드 와인", lat: 39.7676, lng: 2.7158, approx: true },
-  // ── 칼로 데 모로
-  { id: "c1", city: "calo", type: "sight", name: "Caló del Moro", ko: "칼로 데 모로", lat: 39.3270, lng: 3.1640 },
-  { id: "c2", city: "calo", type: "food", meal: "브런치", name: "Brasserie Flor Santanyi", hours: "정보 추가 예정", lat: 39.3545, lng: 3.1285, approx: true },
-  { id: "c3", city: "calo", type: "food", meal: "브런치", name: "Grá Irish Gastropub", hours: "목–금 19:00–21:30 · 토 11:00–14:00 · 일 13:00–16:00", lat: 39.3535, lng: 3.1300, approx: true },
-  { id: "c4", city: "calo", type: "food", meal: "점심", name: "Retroway", hours: "월·수–금·일 12:30–21:00 · 토 12:30–22:00 · 화 휴무", menu: "비트 라비올리, 버섯 리조또, 레드 새우 커리, 홈메이드 레모네이드, 와인·맥주·칵테일", lat: 39.3550, lng: 3.1295, approx: true },
-  { id: "c5", city: "calo", type: "food", meal: "저녁", name: "Rincón de Pepe", hours: "월·목–일 13:00–22:30 · 화·수 휴무", menu: "해산물 파에야, 홍합·조개·오징어 등 해산물 요리, 양고기 요리, 와인·맥주", lat: 39.3528, lng: 3.1275, approx: true },
-];
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{border:1.5px solid var(--cobalt);background:#fff;color:var(--cobalt);padding:7px 16px;border-radius:999px;font:500 .95rem "Noto Sans KR";cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--cobalt);color:#fff}
+.legend{display:flex;gap:18px;align-items:center;margin-left:auto;font-size:.92rem}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#map{height:460px;border-radius:18px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(14,42,92,.14)}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.pin.sight{background:var(--rose)} .pin.food{background:var(--red)}
+.pin.approx{opacity:.8}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:22px}
+.card{text-align:left;background:#fff;border:1px solid var(--line);border-top:5px solid var(--red);border-radius:14px;padding:16px 18px;cursor:pointer;font:inherit;color:inherit}
+.card.sight{border-top-color:var(--rose)}
+.card:hover{border-color:var(--cobalt)}
+.card .tag{display:inline-block;font-size:.8rem;padding:1px 10px;border-radius:999px;color:#fff;background:var(--red)}
+.card.sight .tag{background:var(--rose)}
+.card h3{font-size:1.12rem;margin:8px 0 4px;color:var(--navy)}
+.card p{margin:4px 0;font-size:.9rem;color:var(--muted)}
+.card .menu{color:var(--ink)}
+.leaflet-popup-content{font-family:"Noto Sans KR",sans-serif;line-height:1.5}
+.leaflet-popup-content b{font-family:"Gowun Batang",serif;font-size:1.05rem}
+
+footer{margin-top:64px;padding:34px 20px;text-align:center;background:var(--navy);color:#cfd8ee;font-family:"Gowun Batang",serif}
+@media (max-width:600px){#map{height:380px}.legend{margin-left:0}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>우리의 신혼여행</h1>
+  <p class="route">Porto · Lisboa · Barcelona · Mallorca</p>
+  <div class="dday" aria-live="polite">출발까지 <b id="dday">–</b>일</div>
+</header>
+
+<nav aria-label="바로가기">
+  <a href="#plan">일정</a>
+  <a href="#places">지도 · 장소</a>
+</nav>
+
+<main>
+<section id="plan">
+  <h2>일정</h2>
+  <p class="lead">2027년 8월 9일 – 8월 19일 · 항공편과 도시별 체류</p>
+  <div class="flights" id="flights"></div>
+  <ol class="timeline" id="timeline"></ol>
+</section>
+
+<section id="places">
+  <h2>지도 · 가볼 곳과 식당</h2>
+  <p class="lead">카드를 누르면 지도가 해당 위치로 이동합니다. 팝업의 링크로 구글지도 앱을 바로 열 수 있어요.</p>
+  <div class="controls" id="cityChips"></div>
+  <div class="controls">
+    <button class="chip" data-type="all" aria-pressed="true">전체</button>
+    <button class="chip" data-type="sight" aria-pressed="false">관광지</button>
+    <button class="chip" data-type="food" aria-pressed="false">식당</button>
+    <span class="legend"><span><i style="background:var(--rose)"></i>관광지</span><span><i style="background:var(--red)"></i>식당</span></span>
+  </div>
+  <div id="map" role="application" aria-label="장소 지도"></div>
+  <div class="cards" id="cards"></div>
+</section>
+</main>
+
+<footer>Buen viaje · Boa viagem</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gmaps = (p) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + " " + (CITIES[p.city]?.name || ""));
+
+const days = Math.ceil((new Date(TRIP_START) - new Date()) / 86400000);
+$("#dday").textContent = days > 0 ? days : (days === 0 ? "D-Day" : "여행 중");
+
+$("#flights").innerHTML = FLIGHTS.map(f => `<div class="ticket"><div class="d">${esc(f.date)}</div><div class="r">${esc(f.route)}</div><div class="t">${esc(f.time)}</div><div class="n">${esc(f.note)}</div></div>`).join("");
+$("#timeline").innerHTML = STAYS.map(s => `<li class="${s.pending ? "pending" : ""}"><div class="c">${esc(s.city)}</div><div class="m">${esc(s.dates)}${s.nights ? " · " + esc(s.nights) : ""}</div>${s.pending ? '<div class="pend">일정 작성 중</div>' : '<div>' + esc(s.note) + '</div>'}</li>`).join("");
+
+const map = L.map("map", { scrollWheelZoom: false }).setView([39.65, 2.9], 8);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+const markers = {};
+PLACES.forEach(p => {
+  const icon = L.divIcon({ className: "", html: `<div class="pin ${p.type}${p.approx ? " approx" : ""}"></div>`, iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -28] });
+  const pop = `<b>${esc(p.ko || p.name)}</b>${p.ko ? "<br>" + esc(p.name) : ""}${p.hours ? "<br>🕒 " + esc(p.hours) : ""}${p.menu ? "<br>🍽 " + esc(p.menu) : ""}${p.approx ? "<br><small>※ 위치는 대략적입니다</small>" : ""}<br><a href="${gmaps(p)}" target="_blank" rel="noopener">구글지도에서 열기</a>`;
+  markers[p.id] = L.marker([p.lat, p.lng], { icon, title: p.name }).bindPopup(pop);
+});
+
+let city = "all", type = "all";
+$("#cityChips").innerHTML = [["all", "전체 지역"], ...Object.entries(CITIES).map(([k, v]) => [k, v.name])]
+  .map(([k, n]) => `<button class="chip" data-city="${k}" aria-pressed="${k === "all"}">${esc(n)}</button>`).join("");
+
+function render() {
+  const list = PLACES.filter(p => (city === "all" || p.city === city) && (type === "all" || p.type === type));
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  list.forEach(p => markers[p.id].addTo(map));
+  $("#cards").innerHTML = list.map(p => `<button class="card ${p.type}" data-id="${p.id}">
+    <span class="tag">${p.type === "sight" ? "관광지" : esc(p.meal || "식당")}</span>
+    <h3>${esc(p.ko || p.name)}</h3>${p.ko ?
